@@ -2695,8 +2695,9 @@ function OfficerTasksTab({ tasks, onRefresh }) {
   );
 }
 
+
 // ==========================================
-// 11. FLAG THE ISSUE TAB (OPEN YELLOW ! PINS + AFTER PHOTO CLOSE BY OFFICERS)
+// 11. FLAG THE ISSUE TAB (OPEN YELLOW ! PINS + AFTER PHOTO & REMARKS CLOSE BY OFFICERS)
 // ==========================================
 function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
   const [title, setTitle] = useState('');
@@ -2709,9 +2710,10 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
   const [recordSec, setRecordSec] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
-  // Close issue with After Photo states
+  // Close issue with After Photo & Remarks states
   const [closingFlagId, setClosingFlagId] = useState(null);
   const [afterPhotoFile, setAfterPhotoFile] = useState(null);
+  const [closeRemarks, setCloseRemarks] = useState('');
   const [closingLoading, setClosingLoading] = useState(false);
 
   const videoRef = useRef(null);
@@ -2833,6 +2835,7 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
 
   const handleCloseWithAfterPhoto = async (flagId) => {
     if (!afterPhotoFile) return alert('Please take or select an After Photo first.');
+    if (!closeRemarks.trim()) return alert('Please enter closing remarks.');
     setClosingLoading(true);
     try {
       const ext = afterPhotoFile.name.split('.').pop() || 'jpg';
@@ -2851,6 +2854,7 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
           after_photo_url: afterUrl,
           closed_by: currentUser.full_name,
           closed_at: new Date().toISOString(),
+          closed_remarks: closeRemarks.trim(),
         })
         .eq('id', flagId);
       if (updErr) throw updErr;
@@ -2858,6 +2862,7 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
       alert('Issue closed successfully! The yellow (!) pin has been cleared from the map.');
       setClosingFlagId(null);
       setAfterPhotoFile(null);
+      setCloseRemarks('');
       onRefresh();
     } catch (err) {
       alert('Error closing issue: ' + err.message);
@@ -2957,7 +2962,7 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
               Flagged by {f.created_by_name} • {new Date(f.created_at).toLocaleString('en-IN', { hour12: true })}
             </p>
 
-            {/* Upload After Photo & Close Option (Available to ALL Officers & Admin) */}
+            {/* Upload After Photo + Remarks & Close Option (Available to ALL Officers & Admin) */}
             {closingFlagId === f.id ? (
               <div style={{ marginTop: '10px', padding: '10px', background: 'white', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
                 <label style={labelStyle}>Upload / Capture After Photo to Close</label>
@@ -2967,6 +2972,14 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
                   capture="environment"
                   onChange={(e) => setAfterPhotoFile(e.target.files[0] || null)}
                   style={{ fontSize: '13px', marginBottom: '8px', width: '100%' }}
+                />
+                <label style={labelStyle}>Closing Remarks</label>
+                <textarea
+                  rows={2}
+                  placeholder="Enter closing remarks (e.g., Repaired / Cleared)..."
+                  value={closeRemarks}
+                  onChange={(e) => setCloseRemarks(e.target.value)}
+                  style={{ ...inputStyle, marginBottom: '8px' }}
                 />
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
@@ -2979,7 +2992,7 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setClosingFlagId(null); setAfterPhotoFile(null); }}
+                    onClick={() => { setClosingFlagId(null); setAfterPhotoFile(null); setCloseRemarks(''); }}
                     style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer' }}
                   >
                     Cancel
@@ -2992,7 +3005,7 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
                 onClick={() => setClosingFlagId(f.id)}
                 style={{ ...primaryBtnStyle, marginTop: '8px', padding: '8px 12px', fontSize: '13px', background: '#16a34a' }}
               >
-                <Camera size={15} /> Upload After Photo & Close Issue
+                <Camera size={15} /> Resolve (After Photo & Remarks)
               </button>
             )}
           </div>
@@ -3026,6 +3039,11 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
                   </div>
                 )}
               </div>
+              {f.closed_remarks && (
+                <p style={{ fontSize: '12px', color: '#166534', marginTop: '6px' }}>
+                  <strong>Closing Remarks:</strong> {f.closed_remarks}
+                </p>
+              )}
               <p style={{ fontSize: '11px', color: '#166534', marginTop: '6px' }}>
                 Closed by {f.closed_by || 'Officer'} • {f.closed_at ? new Date(f.closed_at).toLocaleString('en-IN', { hour12: true }) : ''}
               </p>
@@ -3035,17 +3053,4 @@ function FlagIssueTab({ currentUser, deviceLoc, flaggedIssues, onRefresh }) {
       )}
     </div>
   );
-}
-
-// Shared Styles
-const labelStyle = { display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '5px', color: '#334155' };
-const inputStyle = { width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' };
-const primaryBtnStyle = { width: '100%', background: '#2563eb', color: 'white', border: 'none', padding: '12px', borderRadius: '8px', fontWeight: 'bold', fontSize: '15px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' };
-
-function navBtnStyle(isActive) {
-  return {
-    display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px',
-    border: 'none', cursor: 'pointer', fontWeight: '600', fontSize: '13px',
-    background: isActive ? '#38bdf8' : '#1e293b', color: isActive ? '#0f172a' : 'white',
-  };
 }
